@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HeartGuard AI – Prediksi Risiko Jantung</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] },
+          backgroundImage: {
+            'blue-gradient': 'linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%)',
+            'soft-gradient': 'linear-gradient(135deg, #eff6ff 0%, #fff 60%, #f0f9ff 100%)',
+          },
+          boxShadow: {
+            'card':    '0 2px 16px rgba(37,99,235,0.07)',
+            'elegant': '0 8px 32px rgba(37,99,235,0.13)',
+            'btn':     '0 4px 20px rgba(37,99,235,0.35)',
+          },
+          keyframes: {
+            fadeUp:  { from:{opacity:'0',transform:'translateY(20px)'}, to:{opacity:'1',transform:'translateY(0)'} },
+            spin:    { to:{transform:'rotate(360deg)'} },
+            pulse:   { '0%,100%':{opacity:1},'50%':{opacity:.5} },
+          },
+          animation: {
+            'fade-up':    'fadeUp .6s ease both',
+            'spin-slow':  'spin 1s linear infinite',
+            'pulse-slow': 'pulse 1.5s ease-in-out infinite',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .text-gradient { background:linear-gradient(135deg,#2563eb,#0ea5e9); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+
+    .ping-dot{position:relative;width:8px;height:8px;flex-shrink:0}
+    .ping-dot::before{content:'';position:absolute;inset:0;border-radius:50%;background:#2563eb;animation:pulseRing 1.5s ease-in-out infinite}
+    .ping-dot::after{content:'';position:absolute;inset:0;border-radius:50%;background:#2563eb}
+    @keyframes pulseRing{0%,100%{transform:scale(1);opacity:.7}50%{transform:scale(2);opacity:0}}
+
+    nav.scrolled { box-shadow: 0 2px 20px rgba(37,99,235,.1); }
+
+    .field-input {
+      width:100%; padding:10px 14px; border-radius:10px;
+      border:1.5px solid #e2e8f0; background:#fff;
+      font-size:.9rem; font-family:inherit; color:#1e293b;
+      transition:border-color .2s, box-shadow .2s; outline:none;
+    }
+    .field-input:focus { border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.12); }
+
+    #risk-circle { transition: stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1); }
+
+    .btn-ripple{position:relative;overflow:hidden}
+    .btn-ripple .ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.35);transform:scale(0);animation:rippleAnim .5s linear;pointer-events:none}
+    @keyframes rippleAnim{to{transform:scale(4);opacity:0}}
+
+    #toast { transition: opacity .3s, transform .3s; }
+    #toast.show { opacity:1!important; transform:translateY(0)!important; }
+
+    .reveal { opacity:0; transform:translateY(20px); transition:opacity .6s ease,transform .6s ease; }
+    .reveal.visible { opacity:1; transform:translateY(0); }
+
+    /* Accordion */
+    .accordion-content { max-height: 0; overflow: hidden; transition: max-height .4s ease; }
+    .accordion-content.open { max-height: 10000px; }
+    .accordion-chevron { transition: transform .3s ease; }
+    .accordion-chevron.open { transform: rotate(180deg); }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-900 antialiased">
+
+<!-- NAVBAR -->
+<nav id="navbar" class="sticky top-0 z-50 bg-white/80 backdrop-blur-xl border-b border-blue-100 transition-shadow duration-300">
+  <div class="max-w-7xl mx-auto px-6 flex items-center justify-between h-16">
+    <a href="{{ url_for('home') }}" class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-blue-gradient flex items-center justify-center shadow-md">
+        <i class="mdi mdi-heart text-white text-lg"></i>
+      </div>
+      <div class="leading-tight">
+        <div class="font-extrabold text-gray-900 text-sm leading-none">HeartGuard <span class="text-gradient">AI</span></div>
+        <div class="text-[10px] font-semibold text-gray-400 tracking-widest uppercase">Deep Learning Screening</div>
+      </div>
+    </a>
+    <div class="hidden md:flex items-center gap-1">
+      <a href="{{ url_for('home') }}"       class="px-4 py-2 rounded-lg text-sm font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-50 transition-all">Beranda</a>
+      <a href="{{ url_for('insight') }}"    class="px-4 py-2 rounded-lg text-sm font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-50 transition-all">Data Insight</a>
+      <a href="{{ url_for('prediction') }}" class="px-4 py-2 rounded-lg text-sm font-semibold text-blue-600 bg-blue-50">Prediksi</a>
+      <a href="{{ url_for('about') }}"      class="px-4 py-2 rounded-lg text-sm font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-50 transition-all">Tentang</a>
+    </div>
+    <div class="flex items-center gap-3">
+      <a href="{{ url_for('prediction') }}" class="btn-ripple hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-gradient text-white text-sm font-bold shadow-btn hover:-translate-y-0.5 transition-all">
+        <i class="mdi mdi-play-circle text-base"></i> Mulai Prediksi
+      </a>
+      <button id="menu-btn" class="md:hidden w-9 h-9 flex items-center justify-center rounded-lg border border-gray-200 text-gray-600">
+        <i class="mdi mdi-menu text-xl"></i>
+      </button>
+    </div>
+  </div>
+  <div id="mobile-menu" class="hidden md:hidden border-t border-blue-50 bg-white px-6 py-3 flex flex-col gap-1">
+    <a href="{{ url_for('home') }}"       class="py-2 text-sm font-medium text-gray-500">Beranda</a>
+    <a href="{{ url_for('insight') }}"    class="py-2 text-sm font-medium text-gray-500">Data Insight</a>
+    <a href="{{ url_for('prediction') }}" class="py-2 text-sm font-semibold text-blue-600">Prediksi</a>
+    <a href="{{ url_for('about') }}"      class="py-2 text-sm font-medium text-gray-500">Tentang</a>
+    <a href="{{ url_for('prediction') }}" class="mt-2 py-2.5 text-center rounded-xl bg-blue-gradient text-white text-sm font-bold">Mulai Prediksi</a>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<main class="max-w-7xl mx-auto px-6 py-12">
+
+  <div class="max-w-3xl mb-10 animate-fade-up">
+    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-600 text-xs font-bold mb-4">
+      <i class="mdi mdi-creation text-sm"></i> AI PREDICTION ENGINE
+    </div>
+    <h1 class="text-4xl md:text-5xl font-extrabold mb-4">
+      Prediksi <span class="text-gradient">Risiko Jantung</span>
+    </h1>
+    <p class="text-lg text-gray-500 leading-relaxed">
+      Masukkan data kesehatan Anda untuk mendapatkan estimasi risiko penyakit jantung berdasarkan model Multi-Layer Perceptron (MLP).
+    </p>
+  </div>
+
+  <div class="grid lg:grid-cols-5 gap-6">
+
+    <!-- FORM (3/5) -->
+    <div class="lg:col-span-3 p-6 md:p-8 rounded-2xl bg-white border border-gray-100 shadow-card">
+      <h2 class="text-xl font-bold mb-1">Data Kesehatan Pasien</h2>
+      <p class="text-sm text-gray-400 mb-6">Semua field wajib diisi. Gunakan panduan di bawah jika ada istilah yang belum dipahami.</p>
+
+      <div class="grid sm:grid-cols-2 gap-5">
+
+        <div class="space-y-1.5">
+          <label class="text-sm font-semibold text-gray-700">Usia <span class="font-normal text-gray-400">(tahun)</span></label>
+          <input id="f-age" type="number" value="45" min="1" max="120" class="field-input" placeholder="cth: 45" />
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-sm font-semibold text-gray-700">Jenis Kelamin</label>
+          <select id="f-sex" class="field-input">
+            <option value="M">Pria</option>
+            <option value="F">Wanita</option>
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-sm font-semibold text-gray-700">Tipe Nyeri Dada</label>
+          <select id="f-cp" class="field-input">
+            <option value="ATA">ATA - Nyeri Dada Atipikal</option>
+            <option value="NAP">NAP - Nyeri Bukan Angina</option>
+            <option value="ASY">ASY - Tanpa Gejala</option>
+            <option value="TA">TA - Nyeri Dada Tipikal</option>
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-sm font-semibold text-gray-700">Tekanan Darah Istirahat <span class="font-normal text-gray-400">(mm Hg)</span></label>
+          <input id="f-restingBP" type="number" value="130" min="60" max="250" class="field-input" placeholder="cth: 130" />
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-sm font-semibold text-gray-700">Kolesterol <span class="font-normal text-gray-400">(mg/dl)</span></label>
+          <input id="f-cholesterol" type="number" value="220" min="0" max="700" class="field-input" placeholder="cth: 220" />
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-sm font-semibold text-gray-700">Gula Darah Puasa > 120 mg/dl?</label>
+          <select id="f-fastingBS" class="field-input">
+            <option value="0">Tidak</option>
+            <option value="1">Ya</option>
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-sm font-semibold text-gray-700">Hasil EKG Saat Istirahat</label>
+          <select id="f-restingECG" class="field-input">
+            <option value="Normal">Normal</option>
+            <option value="ST">ST - Kelainan Gelombang ST-T</option>
+            <option value="LVH">LVH - Pembesaran Bilik Kiri</option>
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-sm font-semibold text-gray-700">Detak Jantung Maksimum <span class="font-normal text-gray-400">(bpm)</span></label>
+          <input id="f-maxHR" type="number" value="150" min="40" max="250" class="field-input" placeholder="cth: 150" />
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-sm font-semibold text-gray-700">Nyeri Dada Saat Olahraga?</label>
+          <select id="f-exang" class="field-input">
+            <option value="N">Tidak</option>
+            <option value="Y">Ya</option>
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-sm font-semibold text-gray-700">Depresi ST (Oldpeak) <span class="font-normal text-gray-400">(0.0 – 6.0)</span></label>
+          <input id="f-oldpeak" type="number" step="0.1" value="1.0" min="0" max="6" class="field-input" placeholder="cth: 1.0" />
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-sm font-semibold text-gray-700">Kemiringan Segmen ST</label>
+          <select id="f-stSlope" class="field-input">
+            <option value="Up">Naik (Up)</option>
+            <option value="Flat">Datar (Flat)</option>
+            <option value="Down">Turun (Down)</option>
+          </select>
+        </div>
+
+      </div>
+
+      <div class="flex gap-3 mt-8">
+        <button id="btn-predict" onclick="handlePredict()" class="btn-ripple flex-1 flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-blue-gradient text-white font-bold shadow-btn hover:-translate-y-0.5 transition-all">
+          <i class="mdi mdi-creation text-lg"></i>
+          <span id="btn-label">Prediksi Sekarang</span>
+        </button>
+        <button onclick="handleReset()" class="flex items-center gap-2 px-5 py-3.5 rounded-xl bg-white border border-gray-200 text-gray-700 font-semibold hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50 transition-all">
+          <i class="mdi mdi-refresh text-lg"></i> Reset
+        </button>
+      </div>
+    </div>
+
+    <!-- RESULT (2/5) -->
+    <div class="lg:col-span-2 space-y-4">
+      <div id="result-panel" class="p-8 rounded-2xl bg-white border-2 border-dashed border-gray-200 shadow-card text-center">
+        <div class="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mx-auto mb-4">
+          <i class="mdi mdi-heart text-3xl text-blue-500"></i>
+        </div>
+        <h3 class="font-bold mb-1">Hasil Prediksi</h3>
+        <p class="text-sm text-gray-400">Isi formulir lalu klik <strong>Prediksi Sekarang</strong> untuk melihat hasil.</p>
+      </div>
+
+      <div class="p-5 rounded-2xl bg-amber-50 border border-amber-200">
+        <div class="flex gap-3">
+          <i class="mdi mdi-information text-xl text-amber-500 flex-shrink-0 mt-0.5"></i>
+          <div>
+            <h4 class="font-bold text-sm mb-1 text-amber-800">Disclaimer Medis</h4>
+            <p class="text-xs text-amber-700 leading-relaxed">
+              Hasil ini hanya alat skrining awal berbasis AI dan <strong>bukan diagnosis medis</strong>.
+              Selalu konsultasikan kondisi Anda dengan tenaga medis profesional.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════
+       PANDUAN PENGISIAN — accordion
+  ══════════════════════════════════════════════════════ -->
+  <div class="mt-10 reveal">
+
+    <!-- Accordion trigger -->
+    <button onclick="toggleGuide()" class="w-full flex items-center justify-between p-5 rounded-2xl bg-white border border-blue-100 shadow-card hover:border-blue-300 transition-all">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-gradient flex items-center justify-center shadow-btn flex-shrink-0">
+          <i class="mdi mdi-help-circle text-white text-xl"></i>
+        </div>
+        <div class="text-left">
+          <div class="font-bold text-gray-800">📋 Panduan Pengisian Form</div>
+          <div class="text-xs text-gray-400 mt-0.5">Klik untuk melihat penjelasan setiap pertanyaan dalam Bahasa Indonesia</div>
+        </div>
+      </div>
+      <i id="guide-chevron" class="mdi mdi-chevron-down text-2xl text-gray-400 accordion-chevron flex-shrink-0"></i>
+    </button>
+
+    <!-- Accordion content -->
+    <div id="guide-content" class="accordion-content">
+      <div class="pt-4 space-y-3">
+
+        <!-- 1. Usia -->
+        <div class="p-5 rounded-2xl bg-white border border-gray-100 shadow-card">
+          <div class="flex items-start gap-4">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0 text-lg font-extrabold">1</div>
+            <div>
+              <h4 class="font-bold text-gray-800 mb-1">Usia <span class="text-xs font-normal text-gray-400 ml-1">(Age)</span></h4>
+              <p class="text-sm text-gray-500 leading-relaxed">Usia Anda saat ini dalam satuan tahun. Semakin tua usia, semakin tinggi risiko penyakit jantung. Rentang normal: <strong>1–120 tahun</strong>.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Jenis Kelamin -->
+        <div class="p-5 rounded-2xl bg-white border border-gray-100 shadow-card">
+          <div class="flex items-start gap-4">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0 text-lg font-extrabold">2</div>
+            <div>
+              <h4 class="font-bold text-gray-800 mb-1">Jenis Kelamin <span class="text-xs font-normal text-gray-400 ml-1">(Sex)</span></h4>
+              <p class="text-sm text-gray-500 leading-relaxed">Pilih jenis kelamin Anda. Secara statistik, pria memiliki risiko penyakit jantung lebih tinggi dibandingkan wanita.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Tipe Nyeri Dada -->
+        <div class="p-5 rounded-2xl bg-white border border-gray-100 shadow-card">
+          <div class="flex items-start gap-4">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0 text-lg font-extrabold">3</div>
+            <div>
+              <h4 class="font-bold text-gray-800 mb-2">Tipe Nyeri Dada <span class="text-xs font-normal text-gray-400 ml-1">(Chest Pain Type)</span></h4>
+              <p class="text-sm text-gray-500 leading-relaxed mb-3">Jenis nyeri dada yang pernah atau sering Anda rasakan. Pilih yang paling sesuai:</p>
+              <div class="space-y-2">
+                <div class="flex items-start gap-2 p-2.5 rounded-lg bg-gray-50 border border-gray-100">
+                  <span class="text-xs font-bold text-blue-600 bg-blue-100 px-2 py-0.5 rounded-full flex-shrink-0 mt-0.5">ATA</span>
+                  <span class="text-sm text-gray-600"><strong>Nyeri Dada Atipikal</strong> - Nyeri dada yang tidak khas. Mungkin terasa di area dada tapi tidak seperti serangan jantung pada umumnya.</span>
+                </div>
+                <div class="flex items-start gap-2 p-2.5 rounded-lg bg-gray-50 border border-gray-100">
+                  <span class="text-xs font-bold text-blue-600 bg-blue-100 px-2 py-0.5 rounded-full flex-shrink-0 mt-0.5">NAP</span>
+                  <span class="text-sm text-gray-600"><strong>Nyeri Bukan Angina</strong> - Nyeri dada yang bukan berasal dari jantung. Bisa karena otot, lambung, atau faktor lain.</span>
+                </div>
+                <div class="flex items-start gap-2 p-2.5 rounded-lg bg-red-50 border border-red-100">
+                  <span class="text-xs font-bold text-red-600 bg-red-100 px-2 py-0.5 rounded-full flex-shrink-0 mt-0.5">ASY</span>
+                  <span class="text-sm text-gray-600"><strong>Tanpa Gejala (Asymptomatic)</strong> - Tidak merasakan nyeri dada apapun. <span class="text-red-500 font-semibold">Perhatian:</span> ini justru yang paling berbahaya karena penyakit jantung bisa berkembang tanpa gejala.</span>
+                </div>
+                <div class="flex items-start gap-2 p-2.5 rounded-lg bg-gray-50 border border-gray-100">
+                  <span class="text-xs font-bold text-blue-600 bg-blue-100 px-2 py-0.5 rounded-full flex-shrink-0 mt-0.5">TA</span>
+                  <span class="text-sm text-gray-600"><strong>Nyeri Dada Tipikal (Angina)</strong> - Nyeri dada khas yang terasa berat/tertekan, biasanya muncul saat aktivitas fisik atau stres, dan mereda saat istirahat.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Tekanan Darah -->
+        <div class="p-5 rounded-2xl bg-white border border-gray-100 shadow-card">
+          <div class="flex items-start gap-4">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0 text-lg font-extrabold">4</div>
+            <div>
+              <h4 class="font-bold text-gray-800 mb-1">Tekanan Darah Saat Istirahat <span class="text-xs font-normal text-gray-400 ml-1">(Resting Blood Pressure)</span></h4>
+              <p class="text-sm text-gray-500 leading-relaxed mb-2">Tekanan darah sistolik (angka atas) saat Anda sedang istirahat, diukur dalam satuan mm Hg. Biasanya dicek saat periksa ke dokter atau puskesmas.</p>
+              <div class="grid grid-cols-3 gap-2 text-center text-xs">
+                <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-100">
+                  <div class="font-bold text-emerald-600">Normal</div>
+                  <div class="text-gray-500">di bawah 120</div>
+                </div>
+                <div class="p-2 rounded-lg bg-amber-50 border border-amber-100">
+                  <div class="font-bold text-amber-600">Tinggi</div>
+                  <div class="text-gray-500">120 – 139</div>
+                </div>
+                <div class="p-2 rounded-lg bg-red-50 border border-red-100">
+                  <div class="font-bold text-red-600">Hipertensi</div>
+                  <div class="text-gray-500">140 ke atas</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Kolesterol -->
+        <div class="p-5 rounded-2xl bg-white border border-gray-100 shadow-card">
+          <div class="flex items-start gap-4">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0 text-lg font-extrabold">5</div>
+            <div>
+              <h4 class="font-bold text-gray-800 mb-1">Kolesterol <span class="text-xs font-normal text-gray-400 ml-1">(Serum Cholesterol)</span></h4>
+              <p class="text-sm text-gray-500 leading-relaxed mb-2">Kadar kolesterol total dalam darah, diukur dalam mg/dl. Didapat dari hasil cek laboratorium atau cek darah.</p>
+              <div class="grid grid-cols-3 gap-2 text-center text-xs">
+                <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-100">
+                  <div class="font-bold text-emerald-600">Normal</div>
+                  <div class="text-gray-500">di bawah 200</div>
+                </div>
+                <div class="p-2 rounded-lg bg-amber-50 border border-amber-100">
+                  <div class="font-bold text-amber-600">Batas</div>
+                  <div class="text-gray-500">200 – 239</div>
+                </div>
+                <div class="p-2 rounded-lg bg-red-50 border border-red-100">
+                  <div class="font-bold text-red-600">Tinggi</div>
+                  <div class="text-gray-500">240 ke atas</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. Gula Darah Puasa -->
+        <div class="p-5 rounded-2xl bg-white border border-gray-100 shadow-card">
+          <div class="flex items-start gap-4">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0 text-lg font-extrabold">6</div>
+            <div>
+              <h4 class="font-bold text-gray-800 mb-1">Gula Darah Puasa <span class="text-xs font-normal text-gray-400 ml-1">(Fasting Blood Sugar)</span></h4>
+              <p class="text-sm text-gray-500 leading-relaxed">Kadar gula darah setelah puasa minimal 8 jam. Pilih <strong>"Ya"</strong> jika hasil pemeriksaan gula darah puasa Anda lebih dari 120 mg/dl (bisa mengindikasikan diabetes). Pilih <strong>"Tidak"</strong> jika hasilnya normal atau Anda belum pernah cek.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7. EKG -->
+        <div class="p-5 rounded-2xl bg-white border border-gray-100 shadow-card">
+          <div class="flex items-start gap-4">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0 text-lg font-extrabold">7</div>
+            <div>
+              <h4 class="font-bold text-gray-800 mb-2">Hasil EKG Saat Istirahat <span class="text-xs font-normal text-gray-400 ml-1">(Resting ECG)</span></h4>
+              <p class="text-sm text-gray-500 leading-relaxed mb-3">Hasil rekam jantung (EKG/ECG) saat Anda istirahat. Informasi ini biasanya ada di surat keterangan dokter atau hasil pemeriksaan jantung.</p>
+              <div class="space-y-2">
+                <div class="flex items-start gap-2 p-2.5 rounded-lg bg-emerald-50 border border-emerald-100">
+                  <span class="text-xs font-bold text-emerald-600 bg-emerald-100 px-2 py-0.5 rounded-full flex-shrink-0 mt-0.5">Normal</span>
+                  <span class="text-sm text-gray-600">Hasil EKG normal, tidak ada kelainan yang terdeteksi.</span>
+                </div>
+                <div class="flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-100">
+                  <span class="text-xs font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full flex-shrink-0 mt-0.5">ST</span>
+                  <span class="text-sm text-gray-600">Ada kelainan pada gelombang ST-T di EKG. Bisa mengindikasikan masalah pada aliran darah ke jantung.</span>
+                </div>
+                <div class="flex items-start gap-2 p-2.5 rounded-lg bg-red-50 border border-red-100">
+                  <span class="text-xs font-bold text-red-600 bg-red-100 px-2 py-0.5 rounded-full flex-shrink-0 mt-0.5">LVH</span>
+                  <span class="text-sm text-gray-600">Pembesaran bilik jantung kiri (Left Ventricular Hypertrophy). Kondisi ini sering terjadi akibat tekanan darah tinggi jangka panjang.</span>
+                </div>
+              </div>
+              <p class="text-xs text-gray-400 mt-3 italic">💡 Jika belum pernah cek EKG, pilih <strong>Normal</strong>.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8. Detak Jantung Max -->
+        <div class="p-5 rounded-2xl bg-white border border-gray-100 shadow-card">
+          <div class="flex items-start gap-4">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0 text-lg font-extrabold">8</div>
+            <div>
+              <h4 class="font-bold text-gray-800 mb-1">Detak Jantung Maksimum <span class="text-xs font-normal text-gray-400 ml-1">(Maximum Heart Rate)</span></h4>
+              <p class="text-sm text-gray-500 leading-relaxed mb-2">Detak jantung tertinggi yang pernah dicapai saat berolahraga atau aktivitas fisik berat, dalam satuan bpm (detak per menit).</p>
+              <div class="p-3 rounded-lg bg-blue-50 border border-blue-100 text-sm text-blue-700">
+                💡 <strong>Estimasi kasar:</strong> Detak jantung maksimum normal = <strong>220 dikurangi usia Anda</strong>.<br/>
+                Contoh: usia 50 tahun → sekitar 170 bpm. Jika detak Anda jauh di bawah ini saat olahraga, bisa jadi indikator risiko.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 9. Nyeri Dada Saat Olahraga -->
+        <div class="p-5 rounded-2xl bg-white border border-gray-100 shadow-card">
+          <div class="flex items-start gap-4">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0 text-lg font-extrabold">9</div>
+            <div>
+              <h4 class="font-bold text-gray-800 mb-1">Nyeri Dada Saat Olahraga <span class="text-xs font-normal text-gray-400 ml-1">(Exercise Induced Angina)</span></h4>
+              <p class="text-sm text-gray-500 leading-relaxed">Apakah Anda pernah merasakan nyeri, sesak, atau ketidaknyamanan di dada saat berolahraga atau melakukan aktivitas fisik? Pilih <strong>"Ya"</strong> jika pernah, <strong>"Tidak"</strong> jika tidak pernah.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 10. Oldpeak -->
+        <div class="p-5 rounded-2xl bg-white border border-gray-100 shadow-card">
+          <div class="flex items-start gap-4">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0 text-lg font-extrabold">10</div>
+            <div>
+              <h4 class="font-bold text-gray-800 mb-1">Depresi Segmen ST <span class="text-xs font-normal text-gray-400 ml-1">(Oldpeak / ST Depression)</span></h4>
+              <p class="text-sm text-gray-500 leading-relaxed mb-2">Nilai penurunan segmen ST pada hasil EKG saat olahraga dibandingkan saat istirahat. Informasi ini ada di hasil rekam jantung saat uji stres (treadmill test).</p>
+              <div class="grid grid-cols-3 gap-2 text-center text-xs">
+                <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-100">
+                  <div class="font-bold text-emerald-600">Normal</div>
+                  <div class="text-gray-500">0.0 – 1.0</div>
+                </div>
+                <div class="p-2 rounded-lg bg-amber-50 border border-amber-100">
+                  <div class="font-bold text-amber-600">Sedang</div>
+                  <div class="text-gray-500">1.1 – 2.5</div>
+                </div>
+                <div class="p-2 rounded-lg bg-red-50 border border-red-100">
+                  <div class="font-bold text-red-600">Tinggi</div>
+                  <div class="text-gray-500">2.6 ke atas</div>
+                </div>
+              </div>
+              <p class="text-xs text-gray-400 mt-3 italic">💡 Jika belum pernah tes EKG olahraga, isi <strong>0.0</strong>.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 11. ST Slope -->
+        <div class="p-5 rounded-2xl bg-white border border-gray-100 shadow-card">
+          <div class="flex items-start gap-4">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0 text-lg font-extrabold">11</div>
+            <div>
+              <h4 class="font-bold text-gray-800 mb-2">Kemiringan Segmen ST <span class="text-xs font-normal text-gray-400 ml-1">(ST Slope)</span></h4>
+              <p class="text-sm text-gray-500 leading-relaxed mb-3">Arah/kemiringan segmen ST pada grafik EKG saat puncak olahraga. Informasi ini ada di hasil tes EKG olahraga (stress test).</p>
+              <div class="space-y-2">
+                <div class="flex items-start gap-2 p-2.5 rounded-lg bg-emerald-50 border border-emerald-100">
+                  <span class="text-xs font-bold text-emerald-600 bg-emerald-100 px-2 py-0.5 rounded-full flex-shrink-0 mt-0.5">Naik (Up)</span>
+                  <span class="text-sm text-gray-600">Segmen ST naik - ini kondisi yang baik, menunjukkan jantung merespons olahraga dengan normal.</span>
+                </div>
+                <div class="flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-100">
+                  <span class="text-xs font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full flex-shrink-0 mt-0.5">Datar (Flat)</span>
+                  <span class="text-sm text-gray-600">Segmen ST datar - bisa mengindikasikan ada masalah pada aliran darah ke jantung saat aktivitas.</span>
+                </div>
+                <div class="flex items-start gap-2 p-2.5 rounded-lg bg-red-50 border border-red-100">
+                  <span class="text-xs font-bold text-red-600 bg-red-100 px-2 py-0.5 rounded-full flex-shrink-0 mt-0.5">Turun (Down)</span>
+                  <span class="text-sm text-gray-600">Segmen ST turun - kondisi yang perlu diwaspadai, sering dikaitkan dengan penyempitan pembuluh darah jantung.</span>
+                </div>
+              </div>
+              <p class="text-xs text-gray-400 mt-3 italic">💡 Jika belum pernah tes EKG olahraga, pilih <strong>Naik (Up)</strong>.</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+  <!-- END PANDUAN -->
+
+</main>
+
+<!-- FOOTER -->
+<footer class="bg-gray-50 border-t border-gray-200 mt-16">
+  <div class="max-w-7xl mx-auto px-6 py-12">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-10">
+      <div>
+        <div class="flex items-center gap-2.5 mb-4">
+          <div class="w-10 h-10 rounded-xl bg-blue-gradient flex items-center justify-center shadow-md">
+            <i class="mdi mdi-heart text-white text-lg"></i>
+          </div>
+          <span class="font-extrabold text-gray-900 text-lg">HeartGuard <span class="text-gradient">AI</span></span>
+        </div>
+        <p class="text-sm text-gray-500 leading-relaxed max-w-xs">Sistem skrining awal risiko penyakit jantung berbasis Deep Learning. Bukan pengganti diagnosis medis profesional.</p>
+      </div>
+      <div>
+        <h4 class="font-bold text-gray-800 mb-4">Navigasi</h4>
+        <ul class="space-y-2.5">
+          <li><a href="{{ url_for('home') }}"       class="text-sm text-gray-500 hover:text-blue-600 transition-colors">Beranda</a></li>
+          <li><a href="{{ url_for('insight') }}"    class="text-sm text-gray-500 hover:text-blue-600 transition-colors">Data Insight</a></li>
+          <li><a href="{{ url_for('prediction') }}" class="text-sm text-gray-500 hover:text-blue-600 transition-colors">Prediksi</a></li>
+          <li><a href="{{ url_for('about') }}"      class="text-sm text-gray-500 hover:text-blue-600 transition-colors">Tentang</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="font-bold text-gray-800 mb-4">Kontak</h4>
+        <ul class="space-y-3">
+          <li><a href="#" class="flex items-center gap-2.5 text-sm text-gray-500 hover:text-blue-600 transition-colors"><i class="mdi mdi-github text-lg text-gray-400"></i> GitHub Repo</a></li>
+          <li><a href="mailto:heartguard@ai.id" class="flex items-center gap-2.5 text-sm text-gray-500 hover:text-blue-600 transition-colors"><i class="mdi mdi-email-outline text-lg text-gray-400"></i> heartguard@ai.id</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="border-t border-gray-200">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <p class="text-xs text-gray-400">© 2026 HeartGuard AI. Tema: Healthy Lives &amp; Well-being.</p>
+      <p class="text-xs text-amber-600 flex items-center gap-1.5"><i class="mdi mdi-alert text-amber-500 text-sm"></i><em>Hasil prediksi hanya bersifat skrining awal, bukan diagnosis medis.</em></p>
+    </div>
+  </div>
+</footer>
+
+<!-- TOAST -->
+<div id="toast" class="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3.5 rounded-xl shadow-elegant bg-white border border-gray-200 opacity-0 translate-y-4 pointer-events-none transition-all duration-300">
+  <i id="toast-icon" class="mdi text-xl"></i>
+  <div>
+    <div id="toast-title" class="text-sm font-bold text-gray-800"></div>
+    <div id="toast-desc"  class="text-xs text-gray-500"></div>
+  </div>
+</div>
+
+<script>
+// ── Navbar scroll
+window.addEventListener('scroll', () =>
+  document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 10));
+
+// ── Mobile menu
+document.getElementById('menu-btn').addEventListener('click', () => {
+  const m = document.getElementById('mobile-menu');
+  const hidden = m.classList.toggle('hidden');
+  document.getElementById('menu-btn').querySelector('i').className =
+    hidden ? 'mdi mdi-menu text-xl' : 'mdi mdi-close text-xl';
+});
+
+// ── Ripple
+document.querySelectorAll('.btn-ripple').forEach(btn => {
+  btn.addEventListener('click', function(e) {
+    const rect = this.getBoundingClientRect(), size = Math.max(rect.width, rect.height);
+    const r = document.createElement('span');
+    r.className = 'ripple';
+    r.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX-rect.left-size/2}px;top:${e.clientY-rect.top-size/2}px`;
+    this.appendChild(r);
+    r.addEventListener('animationend', () => r.remove());
+  });
+});
+
+// ── Accordion panduan
+function toggleGuide() {
+  const content  = document.getElementById('guide-content');
+  const chevron  = document.getElementById('guide-chevron');
+  content.classList.toggle('open');
+  chevron.classList.toggle('open');
+}
+
+// ── Toast
+function showToast(type, title, desc) {
+  const el   = document.getElementById('toast');
+  const icon = document.getElementById('toast-icon');
+  document.getElementById('toast-title').textContent = title;
+  document.getElementById('toast-desc').textContent  = desc;
+  icon.className = type === 'success'
+    ? 'mdi mdi-check-circle text-xl text-emerald-500'
+    : 'mdi mdi-alert-circle text-xl text-red-500';
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+// ── Ambil & validasi data form
+function getFormData() {
+  const age         = parseFloat(document.getElementById('f-age').value);
+  const sex         = document.getElementById('f-sex').value;
+  const cp          = document.getElementById('f-cp').value;
+  const restingBP   = parseFloat(document.getElementById('f-restingBP').value);
+  const cholesterol = parseFloat(document.getElementById('f-cholesterol').value);
+  const fastingBS   = parseInt(document.getElementById('f-fastingBS').value);
+  const restingECG  = document.getElementById('f-restingECG').value;
+  const maxHR       = parseFloat(document.getElementById('f-maxHR').value);
+  const exang       = document.getElementById('f-exang').value;
+  const oldpeak     = parseFloat(document.getElementById('f-oldpeak').value);
+  const stSlope     = document.getElementById('f-stSlope').value;
+
+  const errors = [];
+  if (isNaN(age) || age < 1 || age > 120)                     errors.push('Usia harus antara 1–120');
+  if (isNaN(restingBP) || restingBP < 60 || restingBP > 250)  errors.push('Tekanan darah harus 60–250');
+  if (isNaN(cholesterol) || cholesterol < 0 || cholesterol > 700) errors.push('Kolesterol harus 0–700');
+  if (isNaN(maxHR) || maxHR < 40 || maxHR > 250)              errors.push('Detak jantung max harus 40–250');
+  if (isNaN(oldpeak) || oldpeak < 0 || oldpeak > 6)           errors.push('Oldpeak harus 0–6');
+
+  if (errors.length) return { error: errors[0] };
+  return { data: { age, sex, cp, restingBP, cholesterol, fastingBS, restingECG, maxHR, exang, oldpeak, stSlope } };
+}
+
+// ── Loading state
+function renderLoading() {
+  document.getElementById('result-panel').innerHTML = `
+    <div class="text-center py-4">
+      <div class="w-16 h-16 rounded-full bg-blue-gradient flex items-center justify-center mx-auto mb-4 animate-pulse-slow shadow-btn">
+        <i class="mdi mdi-pulse text-3xl text-white animate-spin-slow"></i>
+      </div>
+      <p class="font-semibold text-gray-800">Model MLP sedang memproses...</p>
+      <p class="text-xs text-gray-400 mt-1">Forward pass melalui hidden layers</p>
+    </div>`;
+}
+
+// ── Render result
+function renderResult(result) {
+  const pct           = Math.round(result.probability * 100);
+  const circumference = 2 * Math.PI * 68;
+  const offset        = circumference * (1 - result.probability);
+
+  const cfg = {
+    low:      { label:'Risiko Rendah', icon:'mdi-check-circle',  ringColor:'#22c55e', badgeCls:'bg-emerald-50 text-emerald-600 border-emerald-200', barCls:'text-emerald-500', msg:'Kondisi Anda relatif baik. Pertahankan gaya hidup sehat!' },
+    moderate: { label:'Risiko Sedang', icon:'mdi-alert',          ringColor:'#f59e0b', badgeCls:'bg-amber-50 text-amber-600 border-amber-200',       barCls:'text-amber-500',   msg:'Ada beberapa faktor risiko. Konsultasikan dengan dokter.' },
+    high:     { label:'Risiko Tinggi', icon:'mdi-alert-circle',   ringColor:'#ef4444', badgeCls:'bg-red-50 text-red-600 border-red-200',             barCls:'text-red-500',     msg:'Segera lakukan pemeriksaan medis lebih lanjut.' },
+  }[result.level];
+
+  const recoLow = `
+    <li class="flex items-start gap-2"><i class="mdi mdi-check-circle text-emerald-500 mt-0.5 flex-shrink-0"></i><span class="text-sm text-gray-700">Pertahankan pola makan seimbang &amp; olahraga teratur</span></li>
+    <li class="flex items-start gap-2"><i class="mdi mdi-check-circle text-emerald-500 mt-0.5 flex-shrink-0"></i><span class="text-sm text-gray-700">Cek kesehatan rutin minimal 1x setahun</span></li>`;
+  const recoHigh = `
+    <li class="flex items-start gap-2"><i class="mdi mdi-check-circle text-emerald-500 mt-0.5 flex-shrink-0"></i><span class="text-sm text-gray-700">Konsultasi dengan dokter spesialis jantung</span></li>
+    <li class="flex items-start gap-2"><i class="mdi mdi-check-circle text-emerald-500 mt-0.5 flex-shrink-0"></i><span class="text-sm text-gray-700">Kurangi makanan tinggi lemak jenuh &amp; garam</span></li>
+    <li class="flex items-start gap-2"><i class="mdi mdi-check-circle text-emerald-500 mt-0.5 flex-shrink-0"></i><span class="text-sm text-gray-700">Rutin olahraga aerobik ringan (jalan kaki 30 menit/hari)</span></li>
+    <li class="flex items-start gap-2"><i class="mdi mdi-check-circle text-emerald-500 mt-0.5 flex-shrink-0"></i><span class="text-sm text-gray-700">Kelola stres dan berhenti merokok</span></li>`;
+
+  const contributorsHtml = result.contributors && result.contributors.length ? `
+    <div class="mt-5">
+      <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Faktor Kontributor Utama</h4>
+      <div class="space-y-2">
+        ${result.contributors.map(c => `
+          <div class="flex items-center justify-between p-2.5 rounded-lg bg-gray-50 border border-gray-100">
+            <span class="text-sm font-medium text-gray-700">${c.factor}</span>
+            <span class="text-xs font-bold ${cfg.barCls}">+${Math.round(c.impact * 100)}%</span>
+          </div>`).join('')}
+      </div>
+    </div>` : '';
+
+  document.getElementById('result-panel').className = 'p-6 rounded-2xl bg-white border border-gray-100 shadow-elegant animate-fade-up';
+  document.getElementById('result-panel').innerHTML = `
+    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-bold mb-4 ${cfg.badgeCls}">
+      <i class="mdi ${cfg.icon} text-sm"></i> ${cfg.label.toUpperCase()}
+    </div>
+    <div class="flex justify-center mb-4">
+      <div class="relative w-40 h-40">
+        <svg class="w-40 h-40 -rotate-90" viewBox="0 0 160 160">
+          <circle cx="80" cy="80" r="68" stroke="#e2e8f0" stroke-width="12" fill="none"/>
+          <circle id="risk-circle" cx="80" cy="80" r="68"
+            stroke="${cfg.ringColor}" stroke-width="12" fill="none"
+            stroke-dasharray="${circumference}"
+            stroke-dashoffset="${circumference}"
+            stroke-linecap="round"/>
+        </svg>
+        <div class="absolute inset-0 flex flex-col items-center justify-center">
+          <span class="text-4xl font-extrabold text-gray-900">${pct}<span class="text-lg">%</span></span>
+          <span class="text-xs text-gray-400">probabilitas</span>
+        </div>
+      </div>
+    </div>
+    <p class="text-sm text-center text-gray-500 mb-4">${cfg.msg}</p>
+    ${contributorsHtml}
+    <div class="mt-5 pt-5 border-t border-gray-100">
+      <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Rekomendasi Awal</h4>
+      <ul class="space-y-2">${result.level === 'low' ? recoLow : recoHigh}</ul>
+    </div>`;
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      const circle = document.getElementById('risk-circle');
+      if (circle) circle.style.strokeDashoffset = offset;
+    });
+  });
+}
+
+// ── Handle predict
+function handlePredict() {
+  const { data, error } = getFormData();
+  if (error) { showToast('error', 'Data tidak valid', error); return; }
+
+  const btn = document.getElementById('btn-predict');
+  btn.disabled = true;
+  document.getElementById('btn-label').textContent = 'Menganalisis...';
+  renderLoading();
+
+  fetch('/api/predict', {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body:    JSON.stringify(data)
+  })
+  .then(res => res.json())
+  .then(result => {
+    if (result.status === 'error') throw new Error(result.message);
+    renderResult(result);
+    showToast('success', 'Prediksi selesai', 'Hasil ditampilkan di samping.');
+  })
+  .catch(err => {
+    showToast('error', 'Gagal prediksi', err.message);
+    handleReset();
+  })
+  .finally(() => {
+    btn.disabled = false;
+    document.getElementById('btn-label').textContent = 'Prediksi Sekarang';
+  });
+}
+
+// ── Handle reset
+function handleReset() {
+  document.getElementById('f-age').value         = '45';
+  document.getElementById('f-sex').value         = 'M';
+  document.getElementById('f-cp').value          = 'ATA';
+  document.getElementById('f-restingBP').value   = '130';
+  document.getElementById('f-cholesterol').value = '220';
+  document.getElementById('f-fastingBS').value   = '0';
+  document.getElementById('f-restingECG').value  = 'Normal';
+  document.getElementById('f-maxHR').value       = '150';
+  document.getElementById('f-exang').value       = 'N';
+  document.getElementById('f-oldpeak').value     = '1.0';
+  document.getElementById('f-stSlope').value     = 'Up';
+
+  document.getElementById('result-panel').className = 'p-8 rounded-2xl bg-white border-2 border-dashed border-gray-200 shadow-card text-center';
+  document.getElementById('result-panel').innerHTML = `
+    <div class="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mx-auto mb-4">
+      <i class="mdi mdi-heart text-3xl text-blue-500"></i>
+    </div>
+    <h3 class="font-bold mb-1">Hasil Prediksi</h3>
+    <p class="text-sm text-gray-400">Isi formulir lalu klik <strong>Prediksi Sekarang</strong> untuk melihat hasil.</p>`;
+}
+
+// ── Scroll reveal
+const revealObs = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); revealObs.unobserve(e.target); } });
+}, { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(el => revealObs.observe(el));
+</script>
+</body>
+</html>
