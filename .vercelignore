@@ -1,0 +1,11 @@
+
+HeartGuard.zip
+heartguard_training.ipynb
+slide_dokumentasi_heartguard.html
+Project DBS Flaks.txt
+
+.venv/
+venv/
+__pycache__/
+.ipynb_checkpoints/
+.git/
